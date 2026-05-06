@@ -46,23 +46,33 @@ module.exports = {
     },
     getItem: async (req, res) => {
         try {
-            const { name, sortBy, order } = req.query
-            const items = await Item.findAll({
+            const { page, limit, name, sortBy, order } = req.query;
+
+            const offset = (Number(page) - 1) * Number(limit);
+
+            const { count, rows } = await Item.findAndCountAll({
                 where: name ? {
                     name: {
                         [Op.like]: `%${name}%`
                     }
                 } : {},
-                order: sortBy && order ? [
-                    [sortBy, order],
-                ] : [],
+                order: sortBy && order ? [[sortBy, order]] : [],
+                limit: Number(limit),
+                offset: offset
             });
-            if (!items) {
-                return res.status(400).json(response(400, "Notfound", items))
+
+            const formatPagination = {
+                data: rows, // data yang dimunculkan
+                limit: limit,
+                //muculin angka 1-20 atau 21-30 sesuai yg diambil: misal offset 20 : (20+1) (20+10) 21-30 
+                rows: (Number(offset) + 1) + "-" + (Number(offset) + rows.length),
+                total: count, //jumlah data keseluruhan
+                page: page, //sedang di halaman ke berapa
             }
-            return res.status(200).json(response(200, "Success", items))
+
+            return res.status(200).json(response(200, "success", formatPagination));
         } catch (error) {
-            return res.status(500).json(response(500, "server error", error.message))
+            return res.status(500).json(response(500, "Server Error", error.message));
         }
     },
     showItem: async (req, res) => {
